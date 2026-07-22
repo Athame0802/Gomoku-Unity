@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 public struct Coord
 {
@@ -109,6 +110,7 @@ public class Gomoku2 : MonoBehaviour
     [SerializeField] private GameObject forbiddenMoveBlackPrefab = default;
     [SerializeField] private GameObject opaqueWhitePrefab = default;
     [SerializeField] private GameObject opaqueBlackPrefab = default;
+    private Text WinText = default;
 
     private GameObject opaqueWhiteObject = default;
     private GameObject opaqueBlackObject = default;
@@ -133,6 +135,8 @@ public class Gomoku2 : MonoBehaviour
 
         opaqueBlackObject.SetActive(false);
         opaqueWhiteObject.SetActive(false);
+        WinText = FindAnyObjectByType<Text>();
+        WinText.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
@@ -252,9 +256,13 @@ public class Gomoku2 : MonoBehaviour
         if (isBlackTurn)
         {
             Debug.Log("흑 승리!");
+            WinText.gameObject.SetActive(true);
+            WinText.text = "흑 승리!";
             return;
         }
 
+        WinText.gameObject.SetActive(true);
+        WinText.text = "백 승리!";
         Debug.Log("백 승리!");
     }
 
@@ -494,7 +502,7 @@ public class Gomoku2 : MonoBehaviour
                 Coord extensionLocation = GetMovedCoord(boardIndex, direction, j);
 
                 if (!extensionLocation.CheckCoordInBoardIndex()) continue; // 나갔을 때
-                if (!CheckIsBlank(extensionLocation)) continue; // 비어있을 때
+                if (!CheckIsBlank(extensionLocation)) continue; // 비어있지 않을 때
 
                 // 검정색이라 가정
                 BoardLocationStatus previousStatus = board[extensionLocation.x, extensionLocation.y];
