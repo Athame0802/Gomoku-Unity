@@ -277,6 +277,7 @@ public class Gomoku2 : MonoBehaviour
 
         if (isWin)
         {
+            // 금수 안보이게
             ClearForbiddenMove();
             RenewBoardPrefab();
             Win();
@@ -382,6 +383,7 @@ public class Gomoku2 : MonoBehaviour
 
         bool isForbiddenMove;
 
+        // 오목이면 다른 금수 무시 (제일 우선)
         if (CheckExactFive(boardIndex))
         {
             isForbiddenMove = false;
@@ -407,7 +409,7 @@ public class Gomoku2 : MonoBehaviour
     {
         for (int i = 0; i < 4; i++)
         {
-            int stoneTotal = CheckStraightBlackLineAtDirection(boardIndex, (Direction)i);
+            int stoneTotal = CheckStraightLineAtDirection(boardIndex, (Direction)i, BoardLocationStatus.BlackStone);
 
             if (stoneTotal == 5) return true;
         }
@@ -420,7 +422,7 @@ public class Gomoku2 : MonoBehaviour
     {
         for (int i = 0; i < 4; i++)
         {
-            int stoneTotal = CheckStraightBlackLineAtDirection(boardIndex, (Direction)i);
+            int stoneTotal = CheckStraightLineAtDirection(boardIndex, (Direction)i, BoardLocationStatus.BlackStone);
 
             if (stoneTotal >= 6) return true;
         }
@@ -428,13 +430,14 @@ public class Gomoku2 : MonoBehaviour
         return false;
     }
 
+    // 4 몇개인지 반환
     private int Check4Total(Coord boardIndex)
     {
-        List<List<Coord>> found4List = new(4);
+        List<List<Coord>> found4List = new(4); // 좌표의 모음의 모음 (4를 이루는 요소 > List, 4의 모음 > List -> List<List>)
 
-        for (int directionIndex = 0; directionIndex < 4; directionIndex++)
+        for (int i = 0; i < 4; i++)
         {
-            Direction direction = (Direction)directionIndex;
+            Direction direction = (Direction)i;
 
             for (int start = -4; start <= 0; start++)
             {
@@ -471,15 +474,16 @@ public class Gomoku2 : MonoBehaviour
                         blankTotal++;
                     }
                 }
-
+                // 막혀있거나 빈 공간이 1개가 아니거나(오목 이상이거나 너무 비어있거나) 검정 돌이 4개가 아니거나
                 if (isBlocked || blankTotal != 1 || blackStoneList.Count != 4)
-                    continue;
+                    continue; // 이 방향으로 한 칸 다시 옮겨 검사
 
                 if (!CheckMakeExactFiveAtDirection(blankLocation, direction))
                     continue;
 
                 AddPatternIfNotOverlap(found4List, blackStoneList);
 
+                // 그냥 빠른 종료 (2개 이상인지만 보면 됨)
                 if (found4List.Count >= 2) return 2;
             }
         }
@@ -501,17 +505,18 @@ public class Gomoku2 : MonoBehaviour
 
                 Coord extensionLocation = GetMovedCoord(boardIndex, direction, j);
 
-                if (!extensionLocation.CheckCoordInBoardIndex()) continue; // 나갔을 때
-                if (!CheckIsBlank(extensionLocation)) continue; // 비어있지 않을 때
+                if (!extensionLocation.CheckCoordInBoardIndex()) continue;
+                if (!CheckIsBlank(extensionLocation)) continue;
 
-                // 검정색이라 가정
                 BoardLocationStatus previousStatus = board[extensionLocation.x, extensionLocation.y];
                 board[extensionLocation.x, extensionLocation.y] = BoardLocationStatus.BlackStone;
 
-                List<List<Coord>> source3List = CheckStraight4AndGetSource3(boardIndex, extensionLocation, direction);
+                // extensionLocation에 가상으로 돌 놓아서 직선 4 되는지 확인하고 그 3 위치 가져오기
+                List<List<Coord>> source3List = CheckStraight4AndGetSource3(boardIndex, extensionLocation, direction); 
 
                 bool isLegalExtension = source3List.Count > 0 && Check3ExtensionIsLegal(extensionLocation); 
 
+                // 임의로 놓은 거 되돌리기
                 board[extensionLocation.x, extensionLocation.y] = previousStatus;
 
                 if (!isLegalExtension) continue;
@@ -543,18 +548,17 @@ public class Gomoku2 : MonoBehaviour
     {
         List<List<Coord>> source3List = new(2);
 
-        for (int start = -3; start <= 0; start++)
+        for (int start = -3; start <= 0; start++) // 4개만 체크 (앞뒤 빈칸은 비어있는지랑 5 되는지로 판단)
         {
             List<Coord> straight4List = new(4);
             bool isStraight4 = true;
-            bool isThereExtensionStone = false;
+            bool isThereExtensionStone = false; // 임의로 놓은 돌로 만들어진 4인지 체크용 (4가 나왔는데 false면 넘김)
 
             for (int offset = 0; offset < 4; offset++)
             {
                 Coord currentLocation = GetMovedCoord(boardIndex, direction, start + offset);
 
-                if (!currentLocation.CheckCoordInBoardIndex() ||
-                    board[currentLocation.x, currentLocation.y] != BoardLocationStatus.BlackStone)
+                if (!currentLocation.CheckCoordInBoardIndex() || board[currentLocation.x, currentLocation.y] != BoardLocationStatus.BlackStone)
                 {
                     isStraight4 = false;
                     break;
@@ -568,6 +572,7 @@ public class Gomoku2 : MonoBehaviour
 
             if (!isStraight4 || !isThereExtensionStone) continue;
 
+            // 열린 위치 가져오기
             Coord endBefore = GetMovedCoord(boardIndex, direction, start - 1);
             Coord endAfter = GetMovedCoord(boardIndex, direction, start + 4);
 
@@ -577,15 +582,14 @@ public class Gomoku2 : MonoBehaviour
             if (!CheckIsBlank(endBefore) || !CheckIsBlank(endAfter))
                 continue;
 
-            if (!CheckMakeExactFiveAtDirection(endBefore, direction) ||
-                !CheckMakeExactFiveAtDirection(endAfter, direction))
+            if (!CheckMakeExactFiveAtDirection(endBefore, direction) || !CheckMakeExactFiveAtDirection(endAfter, direction))
                 continue;
 
             List<Coord> source3 = new(3);
 
             foreach (Coord straight4Stone in straight4List)
             {
-                if (!CheckSameCoord(straight4Stone, extensionLocation))
+                if (!CheckSameCoord(straight4Stone, extensionLocation)) // 임의로 놓은 돌 제외하고 추가
                     source3.Add(straight4Stone);
             }
 
@@ -603,7 +607,7 @@ public class Gomoku2 : MonoBehaviour
         BoardLocationStatus previousStatus = board[boardIndex.x, boardIndex.y];
         board[boardIndex.x, boardIndex.y] = BoardLocationStatus.BlackStone;
 
-        int stoneTotal = CheckStraightBlackLineAtDirection(boardIndex, direction);
+        int stoneTotal = CheckStraightLineAtDirection(boardIndex, direction, BoardLocationStatus.BlackStone);
 
         board[boardIndex.x, boardIndex.y] = previousStatus;
         return stoneTotal == 5;
@@ -663,11 +667,6 @@ public class Gomoku2 : MonoBehaviour
         return boardIndex;
     }
 
-    private int CheckStraightBlackLineAtDirection(Coord boardIndex, Direction direction)
-    {
-        return CheckStraightLineAtDirection(boardIndex, direction, BoardLocationStatus.BlackStone);
-    }
-
     private int CheckStraightLineAtDirection(Coord boardIndex, Direction direction, BoardLocationStatus stoneStatus)
     {
         bool isTurned = false;
@@ -714,17 +713,5 @@ public class Gomoku2 : MonoBehaviour
             d = new(-directions[(int)direction].x, -directions[(int)direction].y);
             currentStone = boardIndex;
         }
-    }
-
-    private bool CheckBlackStoneRightThereAtDirection(Coord boardIndex, Direction direction)
-    {
-        boardIndex.x += directions[(int)direction].x;
-        boardIndex.y += directions[(int)direction].y;
-
-        if (!boardIndex.CheckCoordInBoardIndex()) return false;
-
-        if (board[boardIndex.x, boardIndex.y] != BoardLocationStatus.BlackStone) return false;
-
-        return true;
     }
 }
